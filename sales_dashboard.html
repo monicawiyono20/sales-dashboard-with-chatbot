@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #f0f2f5; color: #1a1d23; min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(135deg, #1a2980 0%, #26d0ce 100%);
+      color: white; padding: 24px 32px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 700; letter-spacing: 0.5px; }
+    header p   { font-size: 0.9rem; opacity: 0.85; margin-top: 4px; }
+    .fx-badge {
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 10px; padding: 8px 16px;
+      font-size: 0.82rem; text-align: right; line-height: 1.5;
+    }
+    .fx-badge .rate { font-size: 1rem; font-weight: 700; }
+    .fx-badge .ts   { opacity: 0.75; font-size: 0.74rem; }
+    .container { max-width: 1300px; margin: 0 auto; padding: 28px 24px; }
+
+    /* Filter */
+    .filter-card {
+      background: white; border-radius: 16px; padding: 24px 28px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07); margin-bottom: 24px;
+    }
+    .filter-card h2 {
+      font-size: 1rem; font-weight: 600; color: #555;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #f0f2f5;
+    }
+    .filter-section { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+    .filter-group label.group-label {
+      display: block; font-size: 0.8rem; font-weight: 700; color: #888;
+      text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 10px;
+    }
+    .checkbox-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .cb-item {
+      display: flex; align-items: center; gap: 6px; cursor: pointer;
+      background: #f7f8fa; border: 2px solid #e5e7eb; border-radius: 8px;
+      padding: 6px 14px; transition: all 0.18s; user-select: none;
+    }
+    .cb-item:hover { border-color: #1a2980; background: #eef0ff; }
+    .cb-item input[type="checkbox"] { display: none; }
+    .cb-item.checked { background: #1a2980; border-color: #1a2980; color: white; }
+    .cb-item .checkmark {
+      width: 16px; height: 16px; border: 2px solid currentColor; border-radius: 4px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .cb-item.checked .checkmark::after {
+      content: ''; width: 9px; height: 5px;
+      border-left: 2px solid white; border-bottom: 2px solid white;
+      transform: rotate(-45deg) translateY(-1px);
+    }
+    .cb-item span.label-text { font-size: 0.88rem; font-weight: 500; }
+    .divider { width: 1px; background: #e5e7eb; align-self: stretch; }
+
+    /* Table */
+    .table-card {
+      background: white; border-radius: 16px; padding: 28px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07); margin-bottom: 24px; overflow-x: auto;
+    }
+    .card-title { font-size: 1.1rem; font-weight: 700; color: #1a1d23; margin-bottom: 20px; }
+    .perf-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .perf-table thead tr { background: #f7f8fa; }
+    .perf-table th {
+      padding: 11px 16px; text-align: left; font-size: 0.75rem;
+      font-weight: 700; color: #666; text-transform: uppercase;
+      letter-spacing: 0.6px; border-bottom: 2px solid #e5e7eb; white-space: nowrap;
+    }
+    .perf-table th.num, .perf-table td.num { text-align: right; }
+    .perf-table td { padding: 12px 16px; border-bottom: 1px solid #f0f2f5; vertical-align: middle; }
+    .perf-table tbody tr:last-child td { border-bottom: none; }
+    .perf-table tbody tr:hover { background: #fafbff; }
+    .rank-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 26px; height: 26px; border-radius: 50%; font-size: 0.78rem; font-weight: 700;
+    }
+    .rank-1 { background: #fef9c3; color: #854d0e; }
+    .rank-2 { background: #f1f5f9; color: #475569; }
+    .rank-3 { background: #fef3c7; color: #92400e; }
+    .rank-n { background: #f0f2f5; color: #666; }
+    .region-info .rc { font-weight: 700; font-size: 0.9rem; }
+    .region-info .rn { font-size: 0.76rem; color: #888; }
+    .ach-pill {
+      display: inline-block; padding: 3px 10px;
+      border-radius: 20px; font-weight: 700; font-size: 0.82rem;
+    }
+    .ach-green { background: #dcfce7; color: #166534; }
+    .ach-amber { background: #fef9c3; color: #854d0e; }
+    .ach-red   { background: #fee2e2; color: #991b1b; }
+    .no-data-row td { text-align: center; color: #aaa; padding: 40px; font-size: 0.9rem; }
+    .seller-tag {
+      display: inline-block; padding: 2px 10px; border-radius: 5px;
+      font-size: 0.8rem; font-weight: 700;
+    }
+    .seller-ea      { background: #dbeafe; color: #1e40af; }
+    .seller-premier { background: #ede9fe; color: #5b21b6; }
+    .rate-pill {
+      display: inline-block; padding: 3px 10px;
+      border-radius: 20px; font-weight: 700; font-size: 0.82rem;
+      background: #f0f9ff; color: #0369a1;
+    }
+    .mom-positive { background: #dcfce7; color: #166534; border-radius: 20px; padding: 3px 10px; font-weight: 700; font-size: 0.82rem; }
+    .mom-negative { background: #fee2e2; color: #991b1b; border-radius: 20px; padding: 3px 10px; font-weight: 700; font-size: 0.82rem; }
+    .mom-neutral  { background: #f1f5f9; color: #64748b; border-radius: 20px; padding: 3px 10px; font-weight: 700; font-size: 0.82rem; }
+
+    /* Chart */
+    .chart-card {
+      background: white; border-radius: 16px;
+      padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+    }
+    .chart-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+    }
+    .chart-title { font-size: 1.15rem; font-weight: 700; color: #1a1d23; }
+    .chart-subtitle { font-size: 0.82rem; color: #888; margin-top: 3px; }
+    .legend { display: flex; gap: 20px; flex-wrap: wrap; }
+    .legend-item {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 0.83rem; font-weight: 500; color: #555;
+    }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+    .chart-wrapper { position: relative; height: 420px; }
+    .no-selection {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; height: 300px; color: #aaa; gap: 12px;
+    }
+    .no-selection svg { opacity: 0.4; }
+    .no-selection p { font-size: 0.95rem; }
+    .note {
+      font-size: 0.78rem; color: #999;
+      margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f2f5;
+    }
+    .spinner {
+      display: none; width: 20px; height: 20px;
+      border: 3px solid #e5e7eb; border-top-color: #1a2980;
+      border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---- Quadrant section ---- */
+    .quadrant-card {
+      background: white; border-radius: 16px;
+      padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+      margin-top: 24px;
+    }
+    .quadrant-card .section-title { font-size: 1.1rem; font-weight: 700; color: #1a1d23; }
+    .quadrant-card .section-sub   { font-size: 0.82rem; color: #888; margin-top: 3px; margin-bottom: 20px; }
+    .region-filter-row {
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #f0f2f5;
+    }
+    .region-filter-row label { font-size: 0.78rem; font-weight: 700; color: #888; text-transform: uppercase; letter-spacing: 0.6px; }
+    .quadrant-wrapper { position: relative; height: 480px; }
+    .quad-labels {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px;
+    }
+    .quad-label {
+      border-radius: 8px; padding: 10px 14px; font-size: 0.8rem;
+    }
+    .quad-label strong { display: block; margin-bottom: 2px; font-size: 0.83rem; }
+    .ql-star   { background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; }
+    .ql-vol    { background:#fefce8; border:1px solid #fef08a; color:#854d0e; }
+    .ql-qual   { background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; }
+    .ql-need   { background:#fff1f2; border:1px solid #fecdd3; color:#9f1239; }
+
+    /* Product ranking */
+    .product-rank-card {
+      background: white; border-radius: 16px;
+      padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+      margin-top: 24px;
+    }
+    .product-rank-card .section-title { font-size: 1.1rem; font-weight: 700; color: #1a1d23; }
+    .product-rank-card .section-sub   { font-size: 0.82rem; color: #888; margin-top: 3px; margin-bottom: 20px; }
+    .product-region-list { display: flex; flex-direction: column; gap: 20px; }
+    .product-region-block { border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
+    .product-region-header {
+      background: #f7f8fa; padding: 10px 18px;
+      display: flex; align-items: center; gap: 12px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .product-region-header .rc { font-weight: 700; font-size: 0.95rem; }
+    .product-region-header .rn { font-size: 0.78rem; color: #888; }
+    .product-segment-cols { display: grid; }
+    .product-segment-col  { min-width: 0; }
+    .product-segment-col + .product-segment-col { border-left: 1px solid #e5e7eb; }
+    .product-seg-header {
+      padding: 8px 16px; font-size: 0.78rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.6px;
+    }
+    .seg-h-ea      { background: #eff6ff; color: #1e40af; border-bottom: 1px solid #bfdbfe; }
+    .seg-h-premier { background: #f5f3ff; color: #5b21b6; border-bottom: 1px solid #ddd6fe; }
+    .prod-code-badge {
+      display: inline-block; font-size: 0.72rem; font-weight: 700;
+      background: #f1f5f9; color: #64748b; border-radius: 4px;
+      padding: 1px 6px; margin-right: 6px; vertical-align: middle;
+    }
+    .share-bar-wrap { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+    .share-bar {
+      height: 6px; border-radius: 3px; background: #c7d2fe;
+      flex-shrink: 0;
+    }
+
+    /* ── Chat ── */
+    .chat-card {
+      background: white; border-radius: 16px;
+      padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+      margin-top: 24px;
+    }
+    .chat-header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+    .chat-icon-wrap {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, #1a2980, #26d0ce);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .chat-icon-wrap svg { color: white; }
+    .chat-title-block .chat-title { font-size: 1.1rem; font-weight: 700; color: #1a1d23; }
+    .chat-title-block .chat-sub   { font-size: 0.82rem; color: #888; margin-top: 2px; }
+    .chat-messages {
+      height: 360px; overflow-y: auto; padding: 8px 0;
+      display: flex; flex-direction: column; gap: 14px;
+      border: 1px solid #f0f2f5; border-radius: 12px; padding: 16px;
+      background: #fafbff; margin-bottom: 16px;
+      scroll-behavior: smooth;
+    }
+    .chat-msg { display: flex; gap: 10px; align-items: flex-start; max-width: 85%; }
+    .chat-msg.msg-user { align-self: flex-end; flex-direction: row-reverse; }
+    .msg-avatar {
+      width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.78rem; font-weight: 700;
+    }
+    .msg-avatar.av-bot  { background: linear-gradient(135deg,#1a2980,#26d0ce); color: white; }
+    .msg-avatar.av-user { background: #1a2980; color: white; }
+    .msg-bubble {
+      padding: 10px 14px; border-radius: 14px;
+      font-size: 0.88rem; line-height: 1.6; white-space: pre-wrap; word-break: break-word;
+    }
+    .msg-user  .msg-bubble { background: #1a2980; color: white; border-bottom-right-radius: 4px; }
+    .msg-bot   .msg-bubble { background: white; color: #1a1d23; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; }
+    .msg-typing .msg-bubble { background: white; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; }
+    .typing-dots { display: flex; gap: 4px; padding: 2px 0; }
+    .typing-dots span {
+      width: 7px; height: 7px; border-radius: 50%; background: #aaa;
+      animation: typingBounce 1.2s infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typingBounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
+    }
+    .chat-input-row {
+      display: flex; gap: 10px; align-items: center;
+    }
+    #chat-input {
+      flex: 1; padding: 11px 16px; border: 2px solid #e5e7eb;
+      border-radius: 10px; font-size: 0.9rem; outline: none;
+      font-family: inherit; transition: border-color 0.15s;
+    }
+    #chat-input:focus { border-color: #1a2980; }
+    #chat-send {
+      padding: 11px 22px; background: #1a2980; color: white;
+      border: none; border-radius: 10px; font-size: 0.9rem;
+      font-weight: 600; cursor: pointer; transition: background 0.15s;
+      white-space: nowrap;
+    }
+    #chat-send:hover { background: #26d0ce; }
+    #chat-send:disabled { background: #c7d2fe; cursor: not-allowed; }
+    .chat-suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chat-chip {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
+      border-radius: 20px; padding: 5px 13px; font-size: 0.8rem;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .chat-chip:hover { background: #dbeafe; border-color: #93c5fd; }
+
+    /* Floating tooltip */
+    #quad-tooltip {
+      position: fixed; z-index: 9999;
+      background: rgba(15,20,50,0.95); color: white;
+      border-radius: 12px; padding: 14px 16px;
+      font-size: 0.82rem; line-height: 1.55;
+      pointer-events: none; opacity: 0;
+      transition: opacity 0.15s;
+      max-width: 280px; box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+    #quad-tooltip .qt-branch { font-size: 0.95rem; font-weight: 700; }
+    #quad-tooltip .qt-region { opacity: 0.65; font-size: 0.76rem; margin-bottom: 8px; }
+    #quad-tooltip .qt-metrics { border-top: 1px solid rgba(255,255,255,0.15); padding-top: 8px; margin-bottom: 8px; }
+    #quad-tooltip .qt-fa-hdr  { font-weight: 700; margin-bottom: 4px; opacity: 0.75; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; }
+    #quad-tooltip .qt-fa      { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; line-height: 1.45; }
+    #quad-tooltip .qt-dot     { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+    #quad-tooltip .dot-active   { background: #4ade80; }
+    #quad-tooltip .dot-inactive { background: #f87171; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Sales Performance Dashboard</h1>
+    <p>Regional TWNS Performance vs Target</p>
+  </div>
+  <div class="fx-badge">
+    <div class="rate" id="fx-rate">USD/IDR: —</div>
+    <div class="ts"   id="fx-ts">Fetching rate…</div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Filter -->
+  <div class="filter-card">
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:16px; padding-bottom:12px; border-bottom:2px solid #f0f2f5;">
+      <h2 style="margin:0; padding:0; border:none;">Filter Period</h2>
+      <div style="display:flex; align-items:center; gap:8px; background:#f0f4ff; border:1.5px solid #c7d2fe; border-radius:10px; padding:7px 16px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a2980" stroke-width="2.2" style="flex-shrink:0">
+          <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+        </svg>
+        <div>
+          <span style="font-size:0.78rem; color:#666; font-weight:600; text-transform:uppercase; letter-spacing:0.5px;">Daily USD/IDR Rate</span>
+          <div style="font-size:1rem; font-weight:700; color:#1a2980;" id="fx-rate-inline">Loading…</div>
+          <div style="font-size:0.72rem; color:#888;" id="fx-ts-inline"></div>
+        </div>
+      </div>
+    </div>
+    <div class="filter-section">
+      <div class="filter-group">
+        <label class="group-label">Year</label>
+        <div class="checkbox-grid" id="year-grid"></div>
+      </div>
+      <div class="divider"></div>
+      <div class="filter-group">
+        <label class="group-label">Month</label>
+        <div class="checkbox-grid" id="month-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Seller Type Slicer -->
+  <div style="background:white; border-radius:16px; padding:16px 28px; box-shadow:0 2px 12px rgba(0,0,0,0.07); margin-bottom:24px; display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
+    <span style="font-size:0.78rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.7px; white-space:nowrap;">Seller Type</span>
+    <div class="checkbox-grid" id="sellertype-grid"></div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card">
+    <div class="card-title" id="table-title">Regional Performance Summary</div>
+    <div class="spinner" id="table-spinner"></div>
+    <table class="perf-table">
+      <thead>
+        <tr>
+          <th style="width:36px;">#</th>
+          <th>Region</th>
+          <th class="num">Total Submission TWNS</th>
+          <th class="num">Total Inforce TWNS</th>
+          <th class="num">Total TWNS Target</th>
+          <th class="num">Case Submission</th>
+          <th class="num">Case Inforce</th>
+          <th class="num">Budget Achievement</th>
+        </tr>
+      </thead>
+      <tbody id="perf-tbody">
+        <tr class="no-data-row"><td colspan="8">Select year and month(s) to view data</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Regional TWNS Performance</div>
+        <div class="chart-subtitle" id="period-label">Select a period to view data</div>
+      </div>
+    </div>
+    <div class="chart-wrapper">
+      <canvas id="perfChart"></canvas>
+      <div class="no-selection" id="no-sel">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
+        </svg>
+        <p>Select year and month(s) to view performance</p>
+      </div>
+    </div>
+    <div class="note" id="chart-note" style="display:none;">
+      * USD TWNS converted to IDR at live daily rate (fallback 16,000 if offline) &nbsp;|&nbsp;
+      Only <strong>Inforce</strong> policies counted in Inforce TWNS &nbsp;|&nbsp;
+      Target per region = (No. of Senior FAs &times; Senior Target) + (No. of Junior FAs &times; Junior Target) per selected month &nbsp;|&nbsp;
+      Ranked by Budget Achievement (highest to lowest)
+    </div>
+  </div>
+
+  <!-- Seller Type Breakdown Table -->
+  <div class="table-card" id="breakdown-card" style="display:none; margin-top:24px;">
+    <div class="card-title" id="breakdown-title">Regional Breakdown by Seller Type</div>
+    <div class="spinner" id="breakdown-spinner"></div>
+    <table class="perf-table">
+      <thead>
+        <tr>
+          <th>Region</th>
+          <th>Seller Type</th>
+          <th class="num">TWNS Submission</th>
+          <th class="num">TWNS Inforce</th>
+          <th class="num">Inforce Rate</th>
+          <th class="num">MoM Growth</th>
+        </tr>
+      </thead>
+      <tbody id="breakdown-tbody">
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Quadrant -->
+  <div class="quadrant-card">
+    <div class="section-title">FA Branch Performance Quadrant</div>
+    <div class="section-sub">Avg Case Size (X) vs Avg Cases per Active FA (Y) — bubble size = Total Inforce TWNS</div>
+
+    <div class="region-filter-row">
+      <label>Region</label>
+      <div class="checkbox-grid" id="region-grid"></div>
+    </div>
+
+    <!-- Region summary cards -->
+    <div id="region-summary" style="display:none; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin-bottom:20px;"></div>
+
+    <div class="quadrant-wrapper">
+      <canvas id="quadrantChart"></canvas>
+      <div class="no-selection" id="quad-no-sel">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><circle cx="5" cy="5" r="2"/>
+        </svg>
+        <p>Select year, month(s) and region(s) to view quadrant</p>
+      </div>
+    </div>
+
+    <div class="quad-labels" id="quad-labels" style="display:none;">
+      <div class="quad-label ql-star"><strong>★ Stars — Top Right</strong>High case size · High productivity</div>
+      <div class="quad-label ql-vol"> <strong>Volume Players — Top Left</strong>Smaller cases · High productivity</div>
+      <div class="quad-label ql-qual"><strong>Quality Players — Bottom Right</strong>High case size · Fewer cases</div>
+      <div class="quad-label ql-need"><strong>Needs Attention — Bottom Left</strong>Smaller cases · Lower productivity</div>
+    </div>
+  </div>
+
+  <!-- Product Ranking -->
+  <div class="product-rank-card" id="product-rank-card" style="display:none;">
+    <div class="section-title">Product Ranking by Region &amp; Segment</div>
+    <div class="section-sub" id="product-rank-sub">Ranked by TWNS Inforce · Inforce policies only</div>
+    <div class="spinner" id="product-spinner"></div>
+    <div id="product-rank-content"></div>
+  </div>
+
+  <!-- Data Assistant Chat -->
+  <div class="chat-card">
+    <div class="chat-header">
+      <div class="chat-icon-wrap">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+      </div>
+      <div class="chat-title-block">
+        <div class="chat-title">Data Assistant</div>
+        <div class="chat-sub">Ask questions about your sales data — performance, cross-sells, products, and more</div>
+      </div>
+    </div>
+
+    <div class="chat-suggestions" id="chat-suggestions">
+      <span class="chat-chip" onclick="askSuggestion(this)">Who are the top 5 FAs by inforce TWNS?</span>
+      <span class="chat-chip" onclick="askSuggestion(this)">Which FA has the highest cross-sells? Give details.</span>
+      <span class="chat-chip" onclick="askSuggestion(this)">Which region grew the most from January to February?</span>
+      <span class="chat-chip" onclick="askSuggestion(this)">Compare EA vs Premier performance overall</span>
+      <span class="chat-chip" onclick="askSuggestion(this)">What is the best-selling product across all regions?</span>
+      <span class="chat-chip" onclick="askSuggestion(this)">Which branch has the highest avg case size?</span>
+      <span class="chat-chip" onclick="askSuggestion(this)">What is the overall inforce rate?</span>
+      <span class="chat-chip" onclick="askSuggestion(this)">Who are the top 3 FAs in January 2026?</span>
+    </div>
+
+    <div class="chat-messages" id="chat-messages">
+      <div class="chat-msg msg-bot">
+        <div class="msg-avatar av-bot">AI</div>
+        <div class="msg-bubble">Hi! I'm your sales data assistant. Ask me anything about your data — cross-sells, top performers, regional performance, or product breakdown. What would you like to know?</div>
+      </div>
+    </div>
+
+    <div class="chat-input-row">
+      <input type="text" id="chat-input" placeholder="Ask a question about your data…" autocomplete="off" />
+      <button id="chat-send" onclick="sendChat()">Send</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Floating tooltip -->
+<div id="quad-tooltip"></div>
+
+<script>
+const MONTHS = ['January','February','March','April','May','June',
+                'July','August','September','October','November','December'];
+
+let selectedYears    = new Set();
+let selectedMonths   = new Set();
+let selectedRegions  = new Set();
+let selectedSellerTypes = new Set(['EA', 'Premier']); // both on by default
+let chart = null;
+let quadChart = null;
+const ctx     = document.getElementById('perfChart');
+const qCtx    = document.getElementById('quadrantChart');
+
+const REGION_COLORS = ['#1a2980','#0d9488','#7c3aed','#db2777','#ea580c'];
+let   regionColorMap = {};
+
+function formatIDR(val) {
+  if (val >= 1e9) return (val / 1e9).toFixed(2) + ' B';
+  if (val >= 1e6) return (val / 1e6).toFixed(1) + ' M';
+  return val.toLocaleString('id-ID');
+}
+function rankClass(i) { return ['rank-1','rank-2','rank-3'][i] || 'rank-n'; }
+function setLoading(on) { document.getElementById('table-spinner').style.display = on ? 'block' : 'none'; }
+
+// Boot: fetch meta + fx in parallel
+async function init() {
+  const [meta, fx] = await Promise.all([
+    fetch('/api/meta').then(r => r.json()),
+    fetch('/api/fx').then(r => r.json()),
+  ]);
+
+  const rateStr   = 'IDR ' + Math.round(fx.rate).toLocaleString('id-ID');
+  const sourceStr = fx.date + ' · ' + (fx.source === 'live' ? 'Live' : 'Offline fallback');
+
+  // Header badge
+  document.getElementById('fx-rate').textContent = 'USD/IDR: ' + Math.round(fx.rate).toLocaleString('id-ID');
+  document.getElementById('fx-ts').textContent   = 'Rate date: ' + sourceStr;
+
+  // Filter card inline
+  document.getElementById('fx-rate-inline').textContent = rateStr;
+  document.getElementById('fx-ts-inline').textContent   = sourceStr;
+
+  const yearGrid = document.getElementById('year-grid');
+  meta.years.forEach(yr => yearGrid.appendChild(makeCheckbox(String(yr), String(yr), 'year')));
+
+  const monthGrid = document.getElementById('month-grid');
+  const avMonths  = new Set(meta.monthsInData.map(([, m]) => m));
+  MONTHS.forEach((name, idx) => {
+    const m = idx + 1;
+    if (!avMonths.has(m)) return;
+    monthGrid.appendChild(makeCheckbox(String(m), name.slice(0, 3), 'month'));
+  });
+
+  // Seller Type slicer — both pre-selected
+  const stGrid = document.getElementById('sellertype-grid');
+  ['EA', 'Premier'].forEach(st => {
+    const item = makeCheckbox(st, st, 'sellertype');
+    item.classList.add('checked');
+    stGrid.appendChild(item);
+  });
+
+  // Region checkboxes for quadrant — auto-select all
+  const regionGrid = document.getElementById('region-grid');
+  Object.entries(meta.regionNames).sort().forEach(([code, name], i) => {
+    regionColorMap[code] = REGION_COLORS[i % REGION_COLORS.length];
+    const item = makeCheckbox(code, `${code} · ${name}`, 'region');
+    item.classList.add('checked');
+    selectedRegions.add(code);
+    regionGrid.appendChild(item);
+  });
+}
+
+function makeCheckbox(value, label, type) {
+  const div = document.createElement('div');
+  div.className = 'cb-item';
+  div.innerHTML = `<input type="checkbox"/><span class="checkmark"></span><span class="label-text">${label}</span>`;
+  div.addEventListener('click', () => {
+    div.classList.toggle('checked');
+    if (type === 'year') {
+      div.classList.contains('checked') ? selectedYears.add(Number(value)) : selectedYears.delete(Number(value));
+      updateDashboard();
+    } else if (type === 'month') {
+      div.classList.contains('checked') ? selectedMonths.add(Number(value)) : selectedMonths.delete(Number(value));
+      updateDashboard();
+    } else if (type === 'region') {
+      div.classList.contains('checked') ? selectedRegions.add(value) : selectedRegions.delete(value);
+      updateQuadrant();
+      updateProducts();
+    } else if (type === 'sellertype') {
+      div.classList.contains('checked') ? selectedSellerTypes.add(value) : selectedSellerTypes.delete(value);
+      updateDashboard();
+    }
+  });
+  return div;
+}
+
+async function updateDashboard() {
+  const noSel     = document.getElementById('no-sel');
+  const note      = document.getElementById('chart-note');
+  const periodLbl = document.getElementById('period-label');
+  const tTitle    = document.getElementById('table-title');
+  const tbody     = document.getElementById('perf-tbody');
+
+  if (selectedYears.size === 0 || selectedMonths.size === 0) {
+    noSel.style.display = 'flex';
+    ctx.style.display   = 'none';
+    note.style.display  = 'none';
+    periodLbl.textContent = 'Select a period to view data';
+    tTitle.textContent    = 'Regional Performance Summary';
+    tbody.innerHTML = '<tr class="no-data-row"><td colspan="8">Select year and month(s) to view data</td></tr>';
+    document.getElementById('breakdown-card').style.display = 'none';
+    document.getElementById('product-rank-card').style.display = 'none';
+    if (chart) { chart.destroy(); chart = null; }
+    updateQuadrant();
+    return;
+  }
+
+  const sortedMonths = [...selectedMonths].sort((a, b) => a - b);
+  const sortedYears  = [...selectedYears].sort();
+  const periodStr    = sortedMonths.map(m => MONTHS[m-1].slice(0,3)).join(', ') + ' ' + sortedYears.join(', ');
+
+  periodLbl.textContent = periodStr;
+  tTitle.textContent    = `Regional Performance Summary — ${periodStr}`;
+  setLoading(true);
+
+  const params = new URLSearchParams({ years: sortedYears.join(','), months: sortedMonths.join(','), sellertypes: [...selectedSellerTypes].join(',') });
+  const { ranked } = await fetch(`/api/data?${params}`).then(r => r.json());
+  setLoading(false);
+
+  // Render table
+  const totSubmTwns = ranked.reduce((s, r) => s + r.submTwns, 0);
+  const totInfTwns  = ranked.reduce((s, r) => s + r.infTwns,  0);
+  const totTarget   = ranked.reduce((s, r) => s + r.target,   0);
+  const totCaseSubm = ranked.reduce((s, r) => s + r.caseSubm, 0);
+  const totCaseInf  = ranked.reduce((s, r) => s + r.caseInf,  0);
+  const totAch      = totTarget > 0 ? totInfTwns / totTarget : 0;
+  const totAchCls   = totAch >= 1 ? 'ach-green' : totAch >= 0.8 ? 'ach-amber' : 'ach-red';
+
+  const dataRows = ranked.map((r, i) => {
+    const pct    = (r.achievement * 100).toFixed(1) + '%';
+    const achCls = r.achievement >= 1 ? 'ach-green' : r.achievement >= 0.8 ? 'ach-amber' : 'ach-red';
+    return `<tr>
+      <td><span class="rank-badge ${rankClass(i)}">${i + 1}</span></td>
+      <td><div class="region-info"><div class="rc">${r.code}</div><div class="rn">${r.name}</div></div></td>
+      <td class="num">IDR ${formatIDR(r.submTwns)}</td>
+      <td class="num">IDR ${formatIDR(r.infTwns)}</td>
+      <td class="num">IDR ${formatIDR(r.target)}</td>
+      <td class="num">${r.caseSubm.toLocaleString()}</td>
+      <td class="num">${r.caseInf.toLocaleString()}</td>
+      <td class="num"><span class="ach-pill ${achCls}">${pct}</span></td>
+    </tr>`;
+  }).join('');
+
+  const totalRow = `<tr style="background:#f7f8fa; border-top:2px solid #e5e7eb;">
+    <td></td>
+    <td style="font-weight:700; font-size:0.9rem;">TOTAL</td>
+    <td class="num" style="font-weight:700;">IDR ${formatIDR(totSubmTwns)}</td>
+    <td class="num" style="font-weight:700;">IDR ${formatIDR(totInfTwns)}</td>
+    <td class="num" style="font-weight:700;">IDR ${formatIDR(totTarget)}</td>
+    <td class="num" style="font-weight:700;">${totCaseSubm.toLocaleString()}</td>
+    <td class="num" style="font-weight:700;">${totCaseInf.toLocaleString()}</td>
+    <td class="num"><span class="ach-pill ${totAchCls}" style="font-weight:700;">${(totAch * 100).toFixed(1)}%</span></td>
+  </tr>`;
+
+  tbody.innerHTML = dataRows + totalRow;
+
+  // Render seller-type breakdown table
+  await renderBreakdownTable(ranked, sortedYears, sortedMonths);
+
+  // Render chart
+  noSel.style.display = 'none';
+  ctx.style.display   = 'block';
+  note.style.display  = 'block';
+  if (chart) chart.destroy();
+
+  const eaVals      = ranked.map(r => r.eaInfTwns);
+  const premierVals = ranked.map(r => r.premierInfTwns);
+  const targetVals  = ranked.map(r => r.target);
+  const achs        = ranked.map(r => r.achievement);
+
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ranked.map(r => [r.code, r.name]),
+      datasets: [
+        {
+          label: 'EA',
+          data: eaVals,
+          backgroundColor: '#0d9488cc',
+          borderColor: '#0d9488',
+          borderWidth: 1,
+          borderRadius: { topLeft: 0, topRight: 0, bottomLeft: 6, bottomRight: 6 },
+          borderSkipped: false,
+          stack: 'inforce',
+          order: 1,
+        },
+        {
+          label: 'Premier',
+          data: premierVals,
+          backgroundColor: '#7c3aedcc',
+          borderColor: '#7c3aed',
+          borderWidth: 1,
+          borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 },
+          borderSkipped: false,
+          stack: 'inforce',
+          order: 1,
+        },
+        {
+          label: 'TWNS Target',
+          data: targetVals,
+          backgroundColor: 'rgba(26,41,128,0.10)',
+          borderColor: '#1a2980',
+          borderWidth: 2,
+          borderRadius: 6,
+          borderSkipped: false,
+          stack: 'target',
+          order: 2,
+        },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: { font: { size: 12, weight: '600' }, padding: 16, usePointStyle: true, pointStyle: 'rect', pointStyleWidth: 12 },
+        },
+        tooltip: {
+          backgroundColor: 'rgba(20,25,50,0.92)', padding: 14, cornerRadius: 10,
+          titleFont: { size: 13, weight: '700' }, bodyFont: { size: 12 },
+          callbacks: {
+            title: items => `${ranked[items[0].dataIndex].code} — ${ranked[items[0].dataIndex].name}`,
+            beforeBody: items => {
+              const r = ranked[items[0].dataIndex];
+              return [`  Total Inforce TWNS : IDR ${formatIDR(r.infTwns)}`, `  ${'─'.repeat(36)}`];
+            },
+            label: item => {
+              const r = ranked[item.dataIndex];
+              const total = r.eaInfTwns + r.premierInfTwns;
+              if (item.dataset.label === 'EA') {
+                const pct = total > 0 ? (r.eaInfTwns / total * 100).toFixed(1) : '0.0';
+                return `  EA      : IDR ${formatIDR(r.eaInfTwns)}  (${pct}%)`;
+              }
+              if (item.dataset.label === 'Premier') {
+                const pct = total > 0 ? (r.premierInfTwns / total * 100).toFixed(1) : '0.0';
+                return `  Premier : IDR ${formatIDR(r.premierInfTwns)}  (${pct}%)`;
+              }
+              return `  Target  : IDR ${formatIDR(item.raw)}`;
+            },
+            afterBody: items => {
+              const r = ranked[items[0].dataIndex];
+              return ['', `  Achievement : ${(r.achievement * 100).toFixed(1)}%`];
+            },
+          },
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 12, weight: '600' }, color: '#444' } },
+        y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { callback: val => 'IDR ' + formatIDR(val), font: { size: 11 }, color: '#888' }, beginAtZero: true },
+      },
+    },
+    plugins: [{
+      id: 'barLabels',
+      afterDatasetsDraw(chart) {
+        const { ctx: c, scales: { x, y } } = chart;
+        ranked.forEach((r, i) => {
+          const xPos  = x.getPixelForValue(i);
+          const total = r.eaInfTwns + r.premierInfTwns;
+
+          // Achievement % above the taller bar only
+          const topY = y.getPixelForValue(Math.max(total, r.target)) - 10;
+          c.save();
+          c.font      = 'bold 12px Segoe UI, sans-serif';
+          c.fillStyle = r.achievement >= 1 ? '#16a34a' : r.achievement >= 0.8 ? '#d97706' : '#dc2626';
+          c.textAlign = 'center';
+          c.fillText((r.achievement * 100).toFixed(1) + '%', xPos, topY);
+          c.restore();
+        });
+      },
+    }],
+  });
+
+  updateQuadrant();   // sync quadrant whenever dashboard updates
+  updateProducts();   // sync product ranking
+}
+
+// ── Breakdown table ───────────────────────────────────────────────────────────
+function prevMonth(year, month) {
+  return month === 1 ? [year - 1, 12] : [year, month - 1];
+}
+
+async function renderBreakdownTable(ranked, years, months) {
+  const card    = document.getElementById('breakdown-card');
+  const ttitle  = document.getElementById('breakdown-title');
+  const spinner = document.getElementById('breakdown-spinner');
+  const tbody   = document.getElementById('breakdown-tbody');
+
+  card.style.display = 'block';
+
+  // Compute previous-period months (each selected month shifted back by 1)
+  const prevMonths = months.map(m => {
+    const yr = years[0]; // months are within the same year set; shift conservatively
+    return prevMonth(yr, m);
+  });
+  const prevYears  = [...new Set(prevMonths.map(p => p[0]))];
+  const prevMos    = [...new Set(prevMonths.map(p => p[1]))];
+
+  spinner.style.display = 'block';
+  tbody.innerHTML = '';
+
+  const sellerTypes = [...selectedSellerTypes];
+
+  // Fetch previous period data
+  const prevParams = new URLSearchParams({
+    years:       prevYears.join(','),
+    months:      prevMos.join(','),
+    sellertypes: sellerTypes.join(','),
+  });
+  let prevRanked = [];
+  try {
+    const res = await fetch(`/api/data?${prevParams}`);
+    const json = await res.json();
+    prevRanked = json.ranked || [];
+  } catch (_) {}
+
+  spinner.style.display = 'none';
+
+  // Build lookup: regionCode → previous period inforce per seller type
+  const prevMap = {};
+  for (const r of prevRanked) {
+    prevMap[r.code] = { ea: r.eaInfTwns, premier: r.premierInfTwns };
+  }
+
+  function momCell(current, prevVal) {
+    if (prevVal === undefined || prevVal === 0) return `<span class="mom-neutral">N/A</span>`;
+    const pct = ((current - prevVal) / prevVal) * 100;
+    const sign = pct >= 0 ? '+' : '';
+    const cls  = pct > 0 ? 'mom-positive' : pct < 0 ? 'mom-negative' : 'mom-neutral';
+    return `<span class="${cls}">${sign}${pct.toFixed(1)}%</span>`;
+  }
+
+  const rows = [];
+  for (const r of ranked) {
+    const prev = prevMap[r.code];
+    if (sellerTypes.includes('EA')) {
+      const inf  = r.eaInfTwns;
+      const subm = r.eaSubmTwns;
+      const rate = subm > 0 ? (inf / subm * 100).toFixed(1) + '%' : '—';
+      const mom  = momCell(inf, prev?.ea);
+      rows.push(`<tr>
+        <td><div class="region-info"><div class="rc">${r.code}</div><div class="rn">${r.name}</div></div></td>
+        <td><span class="seller-tag seller-ea">EA</span></td>
+        <td class="num">IDR ${formatIDR(subm)}</td>
+        <td class="num">IDR ${formatIDR(inf)}</td>
+        <td class="num"><span class="rate-pill">${rate}</span></td>
+        <td class="num">${mom}</td>
+      </tr>`);
+    }
+    if (sellerTypes.includes('Premier')) {
+      const inf  = r.premierInfTwns;
+      const subm = r.premierSubmTwns;
+      const rate = subm > 0 ? (inf / subm * 100).toFixed(1) + '%' : '—';
+      const mom  = momCell(inf, prev?.premier);
+      rows.push(`<tr>
+        <td><div class="region-info"><div class="rc">${r.code}</div><div class="rn">${r.name}</div></div></td>
+        <td><span class="seller-tag seller-premier">Premier</span></td>
+        <td class="num">IDR ${formatIDR(subm)}</td>
+        <td class="num">IDR ${formatIDR(inf)}</td>
+        <td class="num"><span class="rate-pill">${rate}</span></td>
+        <td class="num">${mom}</td>
+      </tr>`);
+    }
+  }
+
+  tbody.innerHTML = rows.length ? rows.join('') : `<tr class="no-data-row"><td colspan="6">No data for selected period</td></tr>`;
+  ttitle.textContent = `Regional Breakdown by Seller Type — ${document.getElementById('period-label').textContent}`;
+}
+
+// ── Product ranking ───────────────────────────────────────────────────────────
+async function updateProducts() {
+  const card    = document.getElementById('product-rank-card');
+  const sub     = document.getElementById('product-rank-sub');
+  const spinner = document.getElementById('product-spinner');
+  const content = document.getElementById('product-rank-content');
+
+  if (selectedYears.size === 0 || selectedMonths.size === 0) {
+    card.style.display = 'none';
+    return;
+  }
+
+  card.style.display = 'block';
+  spinner.style.display = 'block';
+  content.innerHTML = '';
+
+  const sortedMonths = [...selectedMonths].sort((a, b) => a - b);
+  const sortedYears  = [...selectedYears].sort();
+  const regions      = [...selectedRegions];
+  const sellerTypes  = [...selectedSellerTypes];
+
+  const params = new URLSearchParams({
+    years:       sortedYears.join(','),
+    months:      sortedMonths.join(','),
+    regions:     regions.join(','),
+    sellertypes: sellerTypes.join(','),
+  });
+
+  let data = { regions: [] };
+  try {
+    data = await fetch(`/api/products?${params}`).then(r => r.json());
+  } catch (_) {}
+
+  spinner.style.display = 'none';
+
+  const periodStr = sortedMonths.map(m => MONTHS[m-1].slice(0,3)).join(', ') + ' ' + sortedYears.join(', ');
+  sub.textContent = `Ranked by TWNS Inforce · Inforce only · ${periodStr}`;
+
+  if (!data.regions.length) {
+    content.innerHTML = '<p style="color:#aaa;text-align:center;padding:32px;">No data for selected period</p>';
+    return;
+  }
+
+  const colCount = sellerTypes.length || 1;
+
+  function productRows(products) {
+    if (!products || !products.length)
+      return `<tr class="no-data-row"><td colspan="5" style="padding:16px;text-align:center;color:#bbb;">No data</td></tr>`;
+    return products.map((p, i) => {
+      const barWidth = Math.round(p.share * 80);
+      return `<tr>
+        <td><span class="rank-badge ${rankClass(i)}">${i + 1}</span></td>
+        <td><span class="prod-code-badge">${p.code}</span>${p.name}</td>
+        <td class="num">IDR ${formatIDR(p.twns)}</td>
+        <td class="num">${p.cases}</td>
+        <td class="num">
+          <div class="share-bar-wrap">
+            <span style="font-size:0.82rem;font-weight:600;color:#475569;">${(p.share*100).toFixed(1)}%</span>
+            <div class="share-bar" style="width:${barWidth}px;"></div>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  const SEG_LABELS = { EA: 'EA', Premier: 'Premier' };
+  const SEG_HEADER_CLS = { EA: 'seg-h-ea', Premier: 'seg-h-premier' };
+
+  const blocks = data.regions.map(region => {
+    const segCols = sellerTypes.map(st => {
+      const headerCls = SEG_HEADER_CLS[st] || 'seg-h-ea';
+      return `
+        <div class="product-segment-col">
+          <div class="product-seg-header ${headerCls}">${SEG_LABELS[st] || st}</div>
+          <table class="perf-table" style="font-size:0.85rem;">
+            <thead>
+              <tr>
+                <th style="width:32px;">#</th>
+                <th>Product</th>
+                <th class="num">TWNS Inforce</th>
+                <th class="num">Cases</th>
+                <th class="num">Share</th>
+              </tr>
+            </thead>
+            <tbody>${productRows(region.segments[st])}</tbody>
+          </table>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="product-region-block">
+        <div class="product-region-header">
+          <div class="rc">${region.code}</div>
+          <div class="rn">${region.name}</div>
+        </div>
+        <div class="product-segment-cols" style="grid-template-columns:repeat(${colCount},1fr);">
+          ${segCols}
+        </div>
+      </div>`;
+  }).join('');
+
+  content.innerHTML = `<div class="product-region-list">${blocks}</div>`;
+}
+
+// ── Quadrant chart ────────────────────────────────────────────────────────────
+async function updateQuadrant() {
+  const noSel  = document.getElementById('quad-no-sel');
+  const labels = document.getElementById('quad-labels');
+  const tip    = document.getElementById('quad-tooltip');
+
+  const hasPeriod  = selectedYears.size > 0 && selectedMonths.size > 0;
+  const hasRegions = selectedRegions.size > 0;
+
+  if (!hasPeriod || !hasRegions) {
+    noSel.style.display  = 'flex';
+    labels.style.display = 'none';
+    tip.style.opacity    = '0';
+    document.getElementById('region-summary').style.display = 'none';
+    if (quadChart) { quadChart.destroy(); quadChart = null; }
+    return;
+  }
+
+  const sortedYears  = [...selectedYears].sort();
+  const sortedMonths = [...selectedMonths].sort((a, b) => a - b);
+  const params = new URLSearchParams({
+    years:    sortedYears.join(','),
+    months:   sortedMonths.join(','),
+    regions:  [...selectedRegions].sort().join(','),
+    sellertypes: [...selectedSellerTypes].join(','),
+  });
+
+  const { branches, medianX, medianY } = await fetch(`/api/quadrant?${params}`).then(r => r.json());
+
+  if (!branches.length) {
+    noSel.style.display  = 'flex';
+    labels.style.display = 'none';
+    document.getElementById('region-summary').style.display = 'none';
+    if (quadChart) { quadChart.destroy(); quadChart = null; }
+    return;
+  }
+
+  noSel.style.display  = 'none';
+  labels.style.display = 'grid';
+
+  // ── Region summary cards ────────────────────────────────────────────────────
+  const summaryEl = document.getElementById('region-summary');
+  const regionAgg = {};
+  branches.forEach(b => {
+    if (!regionAgg[b.regionCode]) {
+      regionAgg[b.regionCode] = { name: b.regionName, twns: 0, cases: 0, activeFAs: 0, totalFAs: b.totalFACount || 0 };
+    }
+    regionAgg[b.regionCode].twns     += b.twnsInforce;
+    regionAgg[b.regionCode].cases    += b.caseInforce;
+    regionAgg[b.regionCode].activeFAs += b.activeFACount;
+  });
+
+  summaryEl.style.display = 'grid';
+  summaryEl.innerHTML = Object.entries(regionAgg).sort().map(([rc, rs]) => {
+    const avgCaseSize = rs.cases    > 0 ? rs.twns  / rs.cases    : 0;
+    const avgCase     = rs.activeFAs > 0 ? rs.cases / rs.activeFAs : 0;
+    const color = regionColorMap[rc] || '#64748b';
+    return `<div style="border:1.5px solid ${color}30; border-left:4px solid ${color}; border-radius:10px; padding:14px 16px; background:#fafbff;">
+      <div style="font-weight:700; font-size:0.88rem; color:${color}; margin-bottom:8px;">${rc} · ${rs.name}</div>
+      <div style="font-size:0.81rem; color:#444; display:grid; gap:3px;">
+        <div><span style="color:#888;">Total TWNS &nbsp;&nbsp;&nbsp;&nbsp;</span>IDR ${formatIDR(rs.twns)}</div>
+        <div><span style="color:#888;">Avg Case Size</span> IDR ${formatIDR(avgCaseSize)}</div>
+        <div><span style="color:#888;">Avg Case &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>${avgCase.toFixed(2)}</div>
+        <div><span style="color:#888;">Active FAs &nbsp;&nbsp;&nbsp;&nbsp;</span>${rs.activeFAs}</div>
+        <div><span style="color:#888;">Total FAs &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>${rs.totalFAs}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Normalise bubble radius (10–34) based on twnsInforce
+  const maxTwns = Math.max(...branches.map(b => b.twnsInforce));
+  const getR = twns => maxTwns > 0 ? 10 + 24 * Math.sqrt(twns / maxTwns) : 14;
+
+  // Group by region for datasets (one dataset per region = one legend colour)
+  const regionCodes = [...new Set(branches.map(b => b.regionCode))].sort();
+  const datasets = regionCodes.map(rc => {
+    const color = regionColorMap[rc] || '#64748b';
+    return {
+      label: rc + ' · ' + (branches.find(b => b.regionCode === rc)?.regionName || ''),
+      data: branches
+        .filter(b => b.regionCode === rc)
+        .map(b => ({ x: b.avgCaseSize, y: b.avgCase, r: getR(b.twnsInforce), branch: b })),
+      backgroundColor: color + 'aa',
+      borderColor:     color,
+      borderWidth: 2,
+    };
+  });
+
+  if (quadChart) quadChart.destroy();
+
+  quadChart = new Chart(qCtx, {
+    type: 'bubble',
+    data: { datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { font: { size: 12, weight: '600' }, padding: 16 },
+        },
+        tooltip: {
+          enabled: false,
+          external: externalTooltip,
+        },
+      },
+      interaction: { mode: 'point', intersect: true },
+      scales: {
+        x: {
+          title: { display: true, text: 'Avg Case Size (IDR) — Sum Inforce TWNS / Total Case', font: { size: 11, weight: '600' }, color: '#666' },
+          ticks: { callback: v => 'IDR ' + formatIDR(v), font: { size: 10 }, color: '#888' },
+          grid: { color: 'rgba(0,0,0,0.05)' },
+        },
+        y: {
+          title: { display: true, text: 'Avg Cases per Active FA — Total Case / Active FA', font: { size: 11, weight: '600' }, color: '#666' },
+          ticks: { font: { size: 10 }, color: '#888' },
+          grid: { color: 'rgba(0,0,0,0.05)' },
+        },
+      },
+    },
+    plugins: [{
+      id: 'quadrantLines',
+      afterDraw(chart) {
+        const { ctx: c, chartArea: ca, scales: { x, y } } = chart;
+        const mx = x.getPixelForValue(medianX);
+        const my = y.getPixelForValue(medianY);
+
+        c.save();
+        c.strokeStyle = 'rgba(0,0,0,0.18)';
+        c.lineWidth   = 1.5;
+        c.setLineDash([6, 4]);
+
+        c.beginPath(); c.moveTo(mx, ca.top);    c.lineTo(mx, ca.bottom); c.stroke();
+        c.beginPath(); c.moveTo(ca.left, my);   c.lineTo(ca.right, my);  c.stroke();
+        c.setLineDash([]);
+
+        // Quadrant labels
+        c.font      = 'bold 11px Segoe UI, sans-serif';
+        c.textAlign = 'center';
+        const pad = 10;
+        c.fillStyle = 'rgba(22,163,74,0.55)';  c.fillText('★ Stars',          (mx + ca.right)  / 2, ca.top    + pad + 12);
+        c.fillStyle = 'rgba(202,138,4,0.55)';  c.fillText('Volume Players',    (ca.left + mx)   / 2, ca.top    + pad + 12);
+        c.fillStyle = 'rgba(59,130,246,0.55)'; c.fillText('Quality Players',   (mx + ca.right)  / 2, ca.bottom - pad);
+        c.fillStyle = 'rgba(220,38,38,0.55)';  c.fillText('Needs Attention',   (ca.left + mx)   / 2, ca.bottom - pad);
+        c.restore();
+      },
+    }],
+  });
+}
+
+// External (floating) tooltip for quadrant
+function externalTooltip({ chart, tooltip }) {
+  const el = document.getElementById('quad-tooltip');
+  if (tooltip.opacity === 0 || !tooltip.dataPoints?.length) {
+    el.style.opacity = '0';
+    return;
+  }
+
+  const branch = tooltip.dataPoints[0].raw.branch;
+
+  const faRows = branch.fas.map(fa => {
+    const caseSize = fa.cases > 0 ? formatIDR(fa.twns / fa.cases) : '—';
+    return `
+    <div class="qt-fa">
+      <span class="qt-dot ${fa.active ? 'dot-active' : 'dot-inactive'}"></span>
+      <div>
+        <div><strong>${fa.code}</strong> · ${fa.name} <span style="opacity:0.6">(${fa.level})</span></div>
+        <div style="opacity:0.85;font-size:0.78rem;">
+          TWNS: IDR ${formatIDR(fa.twns)} &nbsp;|&nbsp;
+          Case Size: IDR ${caseSize} &nbsp;|&nbsp;
+          Cases: ${fa.cases}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div class="qt-branch">${branch.branchCode} — ${branch.branchName}</div>
+    <div class="qt-region">${branch.regionCode} · ${branch.regionName}</div>
+    <div class="qt-metrics">
+      <div>Inforce TWNS &nbsp;: IDR ${formatIDR(branch.twnsInforce)}</div>
+      <div>Avg Case Size : IDR ${formatIDR(branch.avgCaseSize)}</div>
+      <div>Avg Case &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: ${branch.avgCase.toFixed(2)}</div>
+      <div>Total Cases &nbsp;&nbsp;: ${branch.caseInforce} &nbsp;|&nbsp; Active FAs: ${branch.activeFACount}</div>
+    </div>
+    <div class="qt-fa-hdr">FAs in this branch</div>
+    ${faRows}`;
+
+  // position: fixed — do NOT add scroll offsets
+  const rect = chart.canvas.getBoundingClientRect();
+  let left = rect.left + tooltip.caretX + 16;
+  let top  = rect.top  + tooltip.caretY - 20;
+
+  // keep tooltip inside viewport
+  const tipW = 290, tipH = el.offsetHeight || 200;
+  if (left + tipW > window.innerWidth)  left = rect.left + tooltip.caretX - tipW - 16;
+  if (top  + tipH > window.innerHeight) top  = window.innerHeight - tipH - 10;
+
+  el.style.left    = left + 'px';
+  el.style.top     = top  + 'px';
+  el.style.opacity = '1';
+}
+
+init();
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+const chatHistory = [];   // [{role, content}]
+
+function scrollChat() {
+  const box = document.getElementById('chat-messages');
+  box.scrollTop = box.scrollHeight;
+}
+
+function appendMessage(role, text) {
+  const box     = document.getElementById('chat-messages');
+  const isUser  = role === 'user';
+  const div     = document.createElement('div');
+  div.className = `chat-msg ${isUser ? 'msg-user' : 'msg-bot'}`;
+  div.innerHTML = `
+    <div class="msg-avatar ${isUser ? 'av-user' : 'av-bot'}">${isUser ? 'You' : 'AI'}</div>
+    <div class="msg-bubble"></div>`;
+  const bubble = div.querySelector('.msg-bubble');
+  if (text) bubble.textContent = text;
+  box.appendChild(div);
+  scrollChat();
+  return bubble;
+}
+
+function showTyping() {
+  const box = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'chat-msg msg-bot msg-typing';
+  div.id = 'chat-typing';
+  div.innerHTML = `
+    <div class="msg-avatar av-bot">AI</div>
+    <div class="msg-bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+  box.appendChild(div);
+  scrollChat();
+}
+
+function hideTyping() {
+  document.getElementById('chat-typing')?.remove();
+}
+
+function askSuggestion(el) {
+  document.getElementById('chat-input').value = el.textContent;
+  sendChat();
+}
+
+async function sendChat() {
+  const input  = document.getElementById('chat-input');
+  const btn    = document.getElementById('chat-send');
+  const msg    = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  btn.disabled = true;
+
+  appendMessage('user', msg);
+  chatHistory.push({ role: 'user', content: msg });
+
+  showTyping();
+
+  try {
+    const resp = await fetch('/api/chat', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({
+        message: msg,
+        history: chatHistory.slice(0, -1),   // exclude the just-added user msg
+      }),
+    });
+
+    if (!resp.ok) {
+      hideTyping();
+      const err = await resp.json().catch(() => ({ error: 'Request failed' }));
+      const bubble = appendMessage('bot', '');
+      bubble.textContent = '⚠ ' + (err.error || 'Something went wrong.');
+      btn.disabled = false;
+      return;
+    }
+
+    hideTyping();
+    const bubble = appendMessage('bot', '');
+    let   full   = '';
+
+    const reader  = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let   buf     = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop() ?? '';
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const payload = line.slice(6);
+        if (payload === '[DONE]') break;
+        try {
+          const { delta, error } = JSON.parse(payload);
+          if (error) { bubble.textContent += '\n⚠ ' + error; break; }
+          if (delta) { full += delta; bubble.textContent = full; scrollChat(); }
+        } catch (_) {}
+      }
+    }
+
+    chatHistory.push({ role: 'assistant', content: full });
+  } catch (e) {
+    hideTyping();
+    const bubble = appendMessage('bot', '');
+    bubble.textContent = '⚠ Network error: ' + e.message;
+  }
+
+  btn.disabled = false;
+  input.focus();
+}
+
+document.getElementById('chat-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+</script>
+</body>
+</html>
